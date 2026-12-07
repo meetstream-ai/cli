@@ -212,7 +212,7 @@ func TestHomeSendBot(t *testing.T) {
 	if !strings.Contains(m.pane, "Paste a meeting link") {
 		t.Fatalf("empty link accepted:\n%s", m.pane)
 	}
-	m = homePress(t, m, "https://meet.google.com/abc-defg-hij", "enter", "enter")
+	m = homePress(t, m, "https://meet.google.com/qhv-rnzw-ktp", "enter", "enter")
 	if !strings.Contains(m.pane, "Bot sent") || !strings.Contains(m.pane, "meetstream bots status b-new-1234 --watch") || len(*seen) != 1 {
 		t.Fatalf("send: %v\n%s", *seen, m.pane)
 	}

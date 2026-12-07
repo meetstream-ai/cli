@@ -43,7 +43,7 @@ func ndjson(t *testing.T, out string) []map[string]any {
 
 func TestJoinFollowHappyPathNDJSON(t *testing.T) {
 	env := map[string]string{"MEETSTREAM_API_KEY": "k", "MEETSTREAM_API_URL": startMock(t, "notetaker-happy")}
-	out, code := run(t, env, "join", "https://meet.google.com/abc-defg-hij", "--transcription", "meetstream", "--follow", "--json")
+	out, code := run(t, env, "join", "https://meet.google.com/qhv-rnzw-ktp", "--transcription", "meetstream", "--follow", "--json")
 	if code != 0 {
 		t.Fatalf("code=%d out=%s", code, out)
 	}

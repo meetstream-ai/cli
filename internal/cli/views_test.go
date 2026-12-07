@@ -25,7 +25,7 @@ func demoBots(n, offset int) []any {
 	names := []string{"Weekly product sync", "MeetStream Bot", "", "Customer onboarding call with the very long name that will not fit", "Notetaker", "Design review"}
 	platforms := []string{"GMeet", "Zoom", "Teams", "", "ZoomRTMS"}
 	statuses := []string{"Done", "InMeeting", "Scheduled", "Cancelled", "Failed", "Stopped", "Joining", "Denied"}
-	links := []string{"https://meet.google.com/abc-defg-hij", "https://us02web.zoom.us/j/123456789", "https://teams.microsoft.com/l/meetup-join/x", "https://meet.google.com/xyz-abcd-efg", ""}
+	links := []string{"https://meet.google.com/qhv-rnzw-ktp", "https://us02web.zoom.us/j/95028437166", "https://teams.microsoft.com/l/meetup-join/x", "https://meet.google.com/xyz-abcd-efg", ""}
 	out := make([]any, 0, n)
 	for i := offset; i < offset+n; i++ {
 		b := map[string]any{
@@ -181,7 +181,7 @@ func TestHumanViews(t *testing.T) {
 		"GET /mia":                                    demoMia,
 		"GET /calendar/calendars":                     demoCalendars,
 		"GET /calendar/auto-schedule/settings":        `{"auto_schedule_enabled":true,"default_bot_config":{"bot_name":"Notetaker"}}`,
-		"GET /calendar/events":                        `{"next":"Y3Vyc29y","previous":null,"has_more":true,"results":[{"id":"ev1","start_time":"2026-11-21T10:00:00Z","meeting_platform":"google_meet","meeting_url":"https://meet.google.com/abc-defg-hij","raw":{"summary":"Weekly product sync"},"bots":[{"id":"b1","status":"Scheduled"}]},{"id":"ev2","start_time":"2026-11-20T15:30:00Z","meeting_url":"https://us02web.zoom.us/j/1","raw":{"subject":"Customer call"},"bots":[]}]}`,
+		"GET /calendar/events":                        `{"next":"Y3Vyc29y","previous":null,"has_more":true,"results":[{"id":"ev1","start_time":"2026-11-21T10:00:00Z","meeting_platform":"google_meet","meeting_url":"https://meet.google.com/qhv-rnzw-ktp","raw":{"summary":"Weekly product sync"},"bots":[{"id":"b1","status":"Scheduled"}]},{"id":"ev2","start_time":"2026-11-20T15:30:00Z","meeting_url":"https://us02web.zoom.us/j/1","raw":{"subject":"Customer call"},"bots":[]}]}`,
 		"GET /bots/b1/detail":                         `{"transcript_id":"t1"}`,
 		"GET /transcript/t1/get_transcript?raw=false": demoTranscript,
 		"GET /bots/b1/transcriptions":                 `{"transcriptions":[{"transcript_id":"t1","status":"completed","provider":{"deepgram":{"model":"nova-3"}},"created_at":"2026-11-20T12:00:00Z"}]}`,
@@ -259,7 +259,7 @@ func TestJSONUnchanged(t *testing.T) {
 		{[]string{"bots", "status", "b1", "--json"}, "GET /bots/b1/status", `{"status":"InMeeting"}`},
 		{[]string{"bots", "get", "b1", "--json"}, "GET /bots/b1/detail", `{"bot_details":{"transcript_id":"t1","status":"Done"}}`},
 		{[]string{"logins", "teams", "domains", "--json"}, "GET /teams-login-domains", `[{"domain":"example.com"}]`},
-		{[]string{"join", "https://meet.google.com/abc-defg-hij", "--json"}, "POST /bots/create_bot", `{"bot_id":"b1","transcript_id":"t1","message":"Bot created"}`},
+		{[]string{"join", "https://meet.google.com/qhv-rnzw-ktp", "--json"}, "POST /bots/create_bot", `{"bot_id":"b1","transcript_id":"t1","message":"Bot created"}`},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			env, seen := viewServer(t, map[string]string{tc.route: tc.body})
@@ -394,7 +394,7 @@ func TestWebhookEventLine(t *testing.T) {
 }
 
 func TestJoinCard(t *testing.T) {
-	out := renderJoinResult(map[string]any{"bot_id": "b1"}, "Notetaker", "https://meet.google.com/abc-defg-hij", false)
+	out := renderJoinResult(map[string]any{"bot_id": "b1"}, "Notetaker", "https://meet.google.com/qhv-rnzw-ktp", false)
 	for _, want := range []string{"Bot sent", "Notetaker", "Google Meet", "meetstream bots status b1 --watch"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("join card missing %q:\n%s", want, out)
