@@ -73,7 +73,7 @@ make smoke              # version, doctor, and the key in use
 meetstream            # the home screen: pick what to do
 meetstream doctor     # check your key, config and agent CLIs
 meetstream login      # sign in with your browser
-meetstream join https://meet.google.com/abc-defg-hij
+meetstream join https://meet.google.com/qhv-rnzw-ktp
 ```
 
 No key yet? Create one at [app.meetstream.ai/api-keys](https://app.meetstream.ai/api-keys)

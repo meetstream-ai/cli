@@ -82,7 +82,7 @@ func joinBody(t *testing.T, args ...string) (map[string]any, int) {
 	}))
 	defer ts.Close()
 	env := map[string]string{"MEETSTREAM_API_KEY": "k", "MEETSTREAM_API_URL": ts.URL + "/api/v1"}
-	_, code := run(t, env, append([]string{"join", "https://meet.google.com/abc-defg-hij", "--json", "--no-input"}, args...)...)
+	_, code := run(t, env, append([]string{"join", "https://meet.google.com/qhv-rnzw-ktp", "--json", "--no-input"}, args...)...)
 	return body, code
 }
 
@@ -174,7 +174,7 @@ func TestTerminalStatusAnchored(t *testing.T) {
 // G7: a bot that was not admitted has no transcript; transcript --wait stops at once.
 func TestTranscriptWaitStopsOn409(t *testing.T) {
 	env := map[string]string{"MEETSTREAM_API_KEY": "k", "MEETSTREAM_API_URL": startMock(t, "waiting-room-timeout")}
-	out, code := run(t, env, "join", "https://meet.google.com/abc-defg-hij", "--transcription", "meetstream", "--json", "--no-input")
+	out, code := run(t, env, "join", "https://meet.google.com/qhv-rnzw-ktp", "--transcription", "meetstream", "--json", "--no-input")
 	if code != 0 {
 		t.Fatalf("join: code=%d out=%s", code, out)
 	}
