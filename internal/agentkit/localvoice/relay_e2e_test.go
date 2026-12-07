@@ -76,7 +76,9 @@ func (brain) Reply(ctx context.Context, _ []localvoice.Line, out chan<- string) 
 
 type tts struct{}
 
-func (tts) Speak(context.Context, string) ([]int16, int, error) { return make([]int16, 22050/2), 22050, nil } // 500 ms
+func (tts) Speak(context.Context, string) ([]int16, int, error) {
+	return make([]int16, 22050/2), 22050, nil
+} // 500 ms
 
 func TestAllLocalThroughRealRelay(t *testing.T) {
 	bin := os.Getenv("MEETSTREAM_RELAY_BIN")

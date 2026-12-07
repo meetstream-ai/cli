@@ -108,7 +108,20 @@ func (w *setupWizard) stepLocalEngines() (bool, menuResult, error) {
 			return true, res, err
 		}
 		w.local.voice = []string{"on", "off"}[i]
-		res, i, err = ask(newStepMenu("Brain", "Your agent CLI (picked above)", "A local model with Ollama").
+		// Voice on needs a fast first sentence, so a local model is the
+		// recommended brain; in chat only, the agent CLI's depth wins.
+		agentLabel, ollamaLabel := "Your agent CLI (picked above)", "A local model with Ollama"
+		recommended := "agent"
+		if w.local.voice == "on" {
+			ollamaLabel += " (recommended for voice)"
+			recommended = "ollama"
+		} else {
+			agentLabel += " (recommended for chat)"
+		}
+		if !w.localFlags && (w.last == nil || w.last.LocalBrain == "") {
+			w.local.brain = recommended
+		}
+		res, i, err = ask(newStepMenu("Brain", agentLabel, ollamaLabel).
 			at(map[string]int{"agent": 0, "ollama": 1}[w.local.brain]))
 		if err != nil || res != menuChosen {
 			return true, res, err
