@@ -48,6 +48,9 @@ type Client struct {
 	Hello         map[string]any
 	Logf          func(format string, args ...any) // metadata only, never tokens or turn text
 	OnState       func(connected bool, detail string)
+	// OnMediaOffer is set only by `serve --local-voice`, which also sends
+	// caps media.v1 in hello; a relay never offers media to other kits.
+	OnMediaOffer func(MediaOffer)
 
 	// for tests
 	Refresh func(ctx context.Context, authURL, refreshToken, deviceID string) (*Tokens, error)
@@ -239,6 +242,12 @@ func (c *Client) runOnce(ctx context.Context) (served bool, err error) {
 			go c.serve(ctx, f)
 		case "abort":
 			c.abort(intOf(f["s"]))
+		case "media_offer":
+			bot, _ := f["bot_id"].(string)
+			media, _ := f["media_id"].(string)
+			if c.OnMediaOffer != nil && bot != "" && media != "" {
+				go c.OnMediaOffer(MediaOffer{BotID: bot, MediaID: media})
+			}
 		case "drain":
 			conn.Close(websocket.StatusGoingAway, "drain")
 			return served, nil

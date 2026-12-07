@@ -115,8 +115,10 @@ func (o agentServeOptions) build() (kitconfig.Config, error) {
 func newAgentServeCmd(info BuildInfo) *cobra.Command {
 	cwd, _ := os.Getwd()
 	o := agentServeOptions{}
+	lv := localVoiceOptions{}
 	cmd := &cobra.Command{Use: "serve", Short: "Run the local bridge on 127.0.0.1", Args: cobra.NoArgs}
 	f := cmd.Flags()
+	addLocalVoiceFlags(f, &lv)
 	f.StringVar(&o.agent, "agent", "claude", "agent CLI: claude, codex, hermes, copilot, muse, openclaw, agy")
 	f.StringVar(&o.command, "command", "", "custom command; {prompt} is replaced, otherwise stdin")
 	f.StringVar(&o.binary, "binary", "", "path to the agent CLI")
@@ -189,6 +191,15 @@ func newAgentServeCmd(info BuildInfo) *cobra.Command {
 			if !fl.Changed("no-meeting-md") && saved.MeetingMD == "no" {
 				o.noMeetingMD = true
 			}
+			lv.applySaved(saved, fl.Changed)
+		}
+		if lv.on {
+			if !relayMode {
+				return usageErr("all local needs this computer connected to MeetStream", "run: meetstream agent login")
+			}
+			if err := lv.check(); err != nil {
+				return err
+			}
 		}
 		c, err := o.build()
 		if err != nil {
@@ -258,9 +269,13 @@ func newAgentServeCmd(info BuildInfo) *cobra.Command {
 			internal := pairing.Secret(32)
 			server.SetInternalToken(internal)
 			relayState = "connecting… (updates below)"
+			hello := relay.HelloFields(c.Agent.Name, c.Agent.Label, status.State, c.MaxAccess)
+			if lv.on {
+				hello["caps"] = []string{"bridge.v1", relay.MediaCap}
+			}
 			cl := &relay.Client{
 				Store: relay.NewStore(), Creds: creds, Bridge: server, InternalToken: internal,
-				Hello: relay.HelloFields(c.Agent.Name, c.Agent.Label, status.State, c.MaxAccess),
+				Hello: hello,
 				Logf: func(f string, a ...any) {
 					if c.Debug {
 						c.Event("relay", map[string]any{"detail": fmt.Sprintf(f, a...)})
@@ -273,6 +288,9 @@ func newAgentServeCmd(info BuildInfo) *cobra.Command {
 						c.Event("relay_disconnected", map[string]any{"detail": detail})
 					}
 				},
+			}
+			if lv.on {
+				cl.OnMediaOffer = localVoiceHandler(ctx, lv, cl, creds, fmt.Sprintf("http://127.0.0.1:%d", server.Port), internal, c.Event)
 			}
 			go func() { relayErr <- cl.Run(ctx) }()
 		} else if address != "" {
@@ -392,6 +410,10 @@ func (o *serveOutput) json(w io.Writer, kind string, fields map[string]any) {
 func serveEventLine(kind string, fields map[string]any, debug bool) (string, bool) {
 	detail, _ := fields["detail"].(string)
 	detail = redact.Secrets(detail)
+	if strings.HasPrefix(kind, "local_") {
+		line, ok := localVoiceLine(kind, fields)
+		return redact.Secrets(line), ok
+	}
 	switch kind {
 	case "ready":
 		return lipgloss.NewStyle().Foreground(ui.Green).Render("●") + " Running. Leave this window open; Ctrl-C stops the bridge.", true

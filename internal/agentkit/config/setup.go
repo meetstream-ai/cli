@@ -26,6 +26,12 @@ type Setup struct {
 	// MIAAgentID is the MIA agent setup created for this computer; running setup
 	// again updates it instead of creating another.
 	MIAAgentID string `json:"mia_agent_id,omitempty"`
+	// All local (MS-2373, preview): set only when setup picked "All local".
+	LocalVoice  string `json:"local_voice,omitempty"` // on | off
+	LocalBrain  string `json:"local_brain,omitempty"` // agent | ollama
+	OllamaModel string `json:"ollama_model,omitempty"`
+	PiperVoice  string `json:"piper_voice,omitempty"`
+	WhisperURL  string `json:"whisper_url,omitempty"`
 }
 
 func LoadSetup(dir string) (*Setup, error) {

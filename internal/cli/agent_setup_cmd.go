@@ -152,9 +152,12 @@ type setupWizard struct {
 
 	mode, voiceKeys, earsFlag, brainFlag, voiceFlag string
 	modeFlag, modeAgain, voiceKeysFlag              bool
-	cat                                             miaCatalog
-	picks                                           map[string]sectionPick // ears, brain and voice
-	at, total                                       int                    // this step's number, and how many
+	// All local (MS-2373 preview): mode stays local-agent, plus the engines.
+	allLocal, localFlags bool
+	local                localVoiceOptions
+	cat                  miaCatalog
+	picks                map[string]sectionPick // ears, brain and voice
+	at, total            int                    // this step's number, and how many
 
 	chosen    *agentChoice
 	spec      agents.Spec
@@ -424,6 +427,11 @@ type setupStep struct {
 // steps are the chosen mode's steps; step 1 is always the mode.
 func (w *setupWizard) steps() []setupStep {
 	s := []setupStep{{"mode", w.stepMode}}
+	if w.allLocal {
+		return append(s, setupStep{"agent", w.stepAgent}, setupStep{"model", w.stepModel}, setupStep{"folder", w.stepFolder},
+			setupStep{"access", w.stepAccess}, setupStep{"name", w.stepName}, setupStep{"test", w.stepTest},
+			setupStep{"engines", w.stepLocalEngines}, setupStep{"connect", w.stepConnect})
+	}
 	switch w.mode {
 	case modeHosted:
 		s = append(s, setupStep{"mia", w.stepMIA})
@@ -447,6 +455,20 @@ func (w *setupWizard) sections() []string {
 
 // checkFlags rejects flag combinations before anything is asked.
 func (w *setupWizard) checkFlags(cmd *cobra.Command) error {
+	if w.mode == modeAllLocal {
+		if !allLocalPreview() {
+			return usageErr("all local is not available yet", "")
+		}
+		w.mode, w.allLocal = modeLocal, true
+	}
+	for _, f := range []string{"local-voice", "local-brain", "piper-voice", "ollama-model"} {
+		if cmd.Flags().Changed(f) {
+			if !w.allLocal {
+				return usageErr("--"+f+" works with --mode all-local", "")
+			}
+			w.localFlags = true
+		}
+	}
 	if !contains([]string{modeHosted, modeBYOK, modeLocal}, w.mode) {
 		return usageErr("invalid --mode "+w.mode, "choose hosted, byok, or local-agent")
 	}
@@ -522,14 +544,25 @@ func (w *setupWizard) stepMode() (bool, menuResult, error) {
 	asked := false
 	if w.interactive && (!w.modeFlag || w.modeAgain) {
 		w.modeAgain = false
-		res, i, err := ask(modeMenu(w.cat, w.mode))
+		res, i, err := ask(modeMenu(w.cat, w.modeID()))
 		if err != nil || res != menuChosen {
 			return true, res, err
 		}
-		if id := modeRows(w.cat)[i].id; id != w.mode {
+		id := modeRows(w.cat)[i].id
+		w.allLocal = id == modeAllLocal
+		if w.allLocal {
+			id = modeLocal
+		}
+		if id != w.mode {
 			w.mode, w.picks = id, nil
 		}
 		asked = true
+	}
+	if w.allLocal {
+		if !g.JSON {
+			ui.OK("All local (preview)  " + ui.DimStyle.Render("meeting fee only"))
+		}
+		return asked, menuChosen, nil
 	}
 	if err := w.resolvePicks(); err != nil {
 		return asked, menuQuit, err
@@ -847,6 +880,7 @@ func newAgentSetupCmd(info BuildInfo) *cobra.Command {
 			w.cat = fetchCatalog(w)
 			if w.mode == modeLocal {
 				w.loadLast()
+				w.restoreAllLocal()
 			}
 			start := ""
 			if w.interactive && w.last != nil && !w.modeFlag {
@@ -866,6 +900,14 @@ func newAgentSetupCmd(info BuildInfo) *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.StringVar(&w.mode, "mode", modeLocal, "how MIA runs: hosted (MeetStream keys), byok (your provider keys), local-agent (your agent CLI on this computer)")
+	f.StringVar(&w.local.voice, "local-voice", "on", "all local: on (speaks) or off (meeting chat only)")
+	f.StringVar(&w.local.brain, "local-brain", "agent", "all local: agent (your agent CLI) or ollama")
+	f.StringVar(&w.local.model, "piper-voice", "", "all local: Piper voice model (.onnx)")
+	f.StringVar(&w.local.ollamaModel, "ollama-model", defaultOllamaModel, "all local: Ollama model")
+	for _, n := range []string{"local-voice", "local-brain", "piper-voice", "ollama-model"} {
+		_ = f.MarkHidden(n)
+	}
+	w.local.whisperURL, w.local.ollamaURL, w.local.piper = defaultWhisperURL, defaultOllamaURL, "piper"
 	f.StringVar(&w.voiceKeys, "voice-keys", keysMeetStream, "local-agent: ears and voice on MeetStream keys (meetstream) or your own provider keys (own)")
 	f.StringVar(&w.earsFlag, "ears", "", "speech to text as provider:model (default: the hosted catalog's default)")
 	f.StringVar(&w.brainFlag, "brain", "", "hosted/byok: the LLM as provider:model (default: the hosted catalog's default)")
@@ -938,6 +980,9 @@ func (w *setupWizard) fallbackQuote(sections []string, rates any) quote {
 // finish creates (or updates) the MIA agent, saves the local agent's setup,
 // then connects the calendar picked at the end and offers to start serving.
 func (w *setupWizard) finish() error {
+	if w.allLocal {
+		return w.finishAllLocal()
+	}
 	cmd := w.cmd
 	// Again here: the last step may have switched from updating to a new agent.
 	if err := w.resolvePicks(); err != nil {

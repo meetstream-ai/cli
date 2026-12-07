@@ -487,8 +487,11 @@ func modeRows(c miaCatalog) []modeRow {
 		local.extra = "With your keys: " + own.breakdown() + "\nMeetStream ears and voice are " + notOffered + "."
 	}
 	// Bridge bots bill a meeting rate the agent list does not send, so no number.
-	all := modeRow{id: "all-local", label: "All local (preview, coming)", detail: allLocalDesc,
+	all := modeRow{id: modeAllLocal, label: "All local (preview, coming)", detail: allLocalDesc,
 		quote: quote{FeeOnly: true}, disabled: "not available yet", extra: allLocalCons}
+	if allLocalPreview() {
+		all.label, all.disabled = "All local (preview)", ""
+	}
 	return []modeRow{hosted, byok, local, all}
 }
 

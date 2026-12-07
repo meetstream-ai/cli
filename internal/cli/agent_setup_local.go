@@ -840,6 +840,17 @@ func (w *setupWizard) saved() kitconfig.Setup {
 	if s.MIAAgentID == "" || w.miaID != "" {
 		s.MIAAgentID = w.miaID
 	}
+	// Only an all-local setup turns serve's local voice on; any other clears it.
+	s.LocalVoice, s.LocalBrain, s.OllamaModel, s.PiperVoice, s.WhisperURL = "", "", "", "", ""
+	if w.allLocal {
+		s.LocalVoice, s.LocalBrain, s.PiperVoice = w.local.voice, w.local.brain, w.local.model
+		if w.local.brain == "ollama" {
+			s.OllamaModel = w.local.ollamaModel
+		}
+		if w.local.whisperURL != defaultWhisperURL {
+			s.WhisperURL = w.local.whisperURL
+		}
+	}
 	return s
 }
 
