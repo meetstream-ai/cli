@@ -14,8 +14,10 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/meetstream-ai/cli/internal/api"
+	"github.com/meetstream-ai/cli/internal/config"
 	"github.com/meetstream-ai/cli/internal/telemetry"
 )
 
@@ -77,7 +79,7 @@ func props(t *testing.T, body string) map[string]any {
 var allowedProps = map[string]bool{
 	"$lib": true, "os": true, "arch": true, "command": true, "command_path": true, "version": true,
 	"duration_ms": true, "ok": true, "exit_code": true, "error_type": true, "http_status": true,
-	"trace_id": true, "dev_build": true,
+	"trace_id": true, "dev_build": true, "account_id": true,
 }
 
 func checkAllowed(t *testing.T, p map[string]any) {
@@ -231,5 +233,113 @@ func TestDevBuild(t *testing.T) {
 		if devBuild(v) != want {
 			t.Errorf("devBuild(%q) != %v", v, want)
 		}
+	}
+}
+
+// accountEvents runs trackRun against a local PostHog stand-in and returns the
+// decoded events it received.
+func accountEvents(t *testing.T, setup func(), runs int) []map[string]any {
+	t.Helper()
+	t.Setenv("MEETSTREAM_TELEMETRY_TEST", "1")
+	t.Setenv("MEETSTREAM_TELEMETRY", "")
+	t.Setenv("DO_NOT_TRACK", "")
+	t.Setenv("MEETSTREAM_CONFIG_DIR", t.TempDir())
+	t.Setenv("MEETSTREAM_API_KEY", "")
+	got := make(chan string, 16)
+	ph := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got <- string(b)
+	}))
+	defer ph.Close()
+	old := telemetry.Endpoint
+	telemetry.Endpoint = ph.URL
+	defer func() { telemetry.Endpoint = old }()
+	setup()
+	for i := 0; i < runs; i++ {
+		trackRun(nil, BuildInfo{Version: "1.2.3"}, nil, 0, time.Millisecond)()
+	}
+	close(got)
+	var out []map[string]any
+	for b := range got {
+		if strings.Contains(b, "ms_test_key_1234") || strings.Contains(b, "ms_env_key_9999") {
+			t.Fatalf("an API key was sent: %s", b)
+		}
+		var m map[string]any
+		if err := json.Unmarshal([]byte(b), &m); err != nil {
+			t.Fatalf("body %q: %v", b, err)
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func saveLogin(t *testing.T, key, account string) {
+	t.Helper()
+	c, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.APIKey, c.AccountID = key, account
+	if err := c.Save(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTelemetryLinksTheAccountOnce(t *testing.T) {
+	const acct = "acct_0123456789abcdef"
+	evs := accountEvents(t, func() { saveLogin(t, "ms_test_key_1234", acct) }, 2)
+	var runs, links []map[string]any
+	for _, e := range evs {
+		if e["event"] == "$identify" {
+			links = append(links, e)
+		} else {
+			runs = append(runs, e)
+		}
+	}
+	if len(runs) != 2 || len(links) != 1 {
+		t.Fatalf("want 2 runs and 1 link, got %d and %d: %v", len(runs), len(links), evs)
+	}
+	if links[0]["distinct_id"] != acct || links[0]["properties"].(map[string]any)["$anon_distinct_id"] != telemetry.AnonID() {
+		t.Fatalf("link event: %v", links[0])
+	}
+	for _, r := range runs {
+		p := r["properties"].(map[string]any)
+		if p["account_id"] != acct || r["distinct_id"] != telemetry.AnonID() {
+			t.Fatalf("run event: %v", r)
+		}
+		checkAllowed(t, p)
+	}
+}
+
+func TestTelemetryHasNoAccountWithoutABrowserSignIn(t *testing.T) {
+	for name, setup := range map[string]func(){
+		"no key":            func() {},
+		"pasted key":        func() { saveLogin(t, "ms_test_key_1234", "") },
+		"malformed account": func() { saveLogin(t, "ms_test_key_1234", "someone@example.com") },
+		"key from the environment": func() {
+			saveLogin(t, "ms_test_key_1234", "acct_0123456789abcdef")
+			t.Setenv("MEETSTREAM_API_KEY", "ms_env_key_9999")
+		},
+	} {
+		evs := accountEvents(t, setup, 1)
+		if len(evs) != 1 || evs[0]["event"] != "cli_command_run" {
+			t.Fatalf("%s: want one run event, got %v", name, evs)
+		}
+		if _, has := evs[0]["properties"].(map[string]any)["account_id"]; has {
+			t.Fatalf("%s: account_id sent: %v", name, evs[0])
+		}
+	}
+}
+
+func TestTelemetryOffLeavesTheConfigAlone(t *testing.T) {
+	evs := accountEvents(t, func() {
+		saveLogin(t, "ms_test_key_1234", "acct_0123456789abcdef")
+		t.Setenv("MEETSTREAM_TELEMETRY", "0")
+	}, 1)
+	if len(evs) != 0 {
+		t.Fatalf("events sent with telemetry off: %v", evs)
+	}
+	if raw, _ := os.ReadFile(config.Path()); strings.Contains(string(raw), "telemetry_identified") {
+		t.Fatal("the config was changed with telemetry off")
 	}
 }

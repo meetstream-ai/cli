@@ -14,7 +14,13 @@ import (
 type Config struct {
 	APIKey     string `json:"api_key,omitempty"`
 	APIKeyName string `json:"api_key_name,omitempty"`
-	extra      map[string]json.RawMessage
+	// AccountID is the hashed account id the sign-in server returned with the
+	// key ("acct_" + 16 hex). Usage telemetry only; never the real account id.
+	AccountID string `json:"account_id,omitempty"`
+	// TelemetryIdentified is the AccountID this computer was last linked to in
+	// usage telemetry, so the link is sent once per account.
+	TelemetryIdentified string `json:"telemetry_identified,omitempty"`
+	extra               map[string]json.RawMessage
 }
 
 const DefaultAPIURL = "https://api.meetstream.ai/api/v1"
@@ -74,6 +80,8 @@ func (c *Config) Save() error {
 	}
 	set("api_key", c.APIKey)
 	set("api_key_name", c.APIKeyName)
+	set("account_id", c.AccountID)
+	set("telemetry_identified", c.TelemetryIdentified)
 	b, _ := json.MarshalIndent(out, "", "  ")
 	return os.WriteFile(Path(), append(b, '\n'), 0o600)
 }

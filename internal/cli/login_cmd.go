@@ -198,7 +198,8 @@ func saveKey(cmd *cobra.Command, info BuildInfo, res *login.Result) error {
 	if err != nil {
 		return fmt.Errorf("could not read %s: %w", config.Path(), err)
 	}
-	c.APIKey, c.APIKeyName = res.APIKey, res.APIKeyName
+	// A new key may belong to another account: the stored hash goes with the key.
+	c.APIKey, c.APIKeyName, c.AccountID = res.APIKey, res.APIKeyName, res.AccountID
 	if err := c.Save(); err != nil {
 		return fmt.Errorf("could not save %s: %w", config.Path(), err)
 	}
