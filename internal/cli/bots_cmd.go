@@ -36,14 +36,14 @@ func apiError(err error) error {
 		if d := nr.Detail(); d != "" {
 			msg += ": " + d
 		}
-		return &ExitError{Code: 3, Message: msg, Hint: "the API is still making this data (HTTP 202); try again in a minute"}
+		return &ExitError{Code: 3, Message: msg, Hint: "the API is still making this data (HTTP 202); try again in a minute", status: 202}
 	}
 	var ae *api.Error
 	if errors.As(err, &ae) {
 		if ae.Status == 401 || ae.Status == 403 {
-			return usageErr(ae.Detail(), "run: meetstream login")
+			return &ExitError{Code: 2, Message: ae.Detail(), Hint: "run: meetstream login", status: ae.Status}
 		}
-		return &ExitError{Code: 1, Message: ae.Detail()}
+		return &ExitError{Code: 1, Message: ae.Detail(), status: ae.Status}
 	}
 	return err
 }

@@ -1,7 +1,8 @@
-// Package telemetry sends anonymous, opt-out usage events to PostHog, the same
-// events the Node CLI (@meetstream/cli 0.x) sent: the command name and the
-// version. It never sends API keys, meeting URLs, transcripts, flags or any
-// other content. Turn it off with MEETSTREAM_TELEMETRY=0 or DO_NOT_TRACK=1.
+// Package telemetry sends anonymous, opt-out usage events to PostHog: the
+// command name and version, as the Node CLI (@meetstream/cli 0.x) sent, plus the
+// result class, exit code and duration (see cli.trackRun). It never sends API
+// keys, meeting URLs, transcripts, flags, error messages or any other content.
+// Turn it off with MEETSTREAM_TELEMETRY=0 or DO_NOT_TRACK=1.
 package telemetry
 
 import (

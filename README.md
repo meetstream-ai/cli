@@ -155,9 +155,11 @@ and `agent pair/list/revoke` for tunnel mode.
 
 ## Telemetry
 
-The CLI sends one **anonymous** usage event per command: the command name, the CLI version,
-your OS and CPU type, and a hashed computer id. It never sends your API key, meeting URLs,
-transcripts, flags or any other content. It is the same event `@meetstream/cli` 0.x sent.
+The CLI sends one **anonymous** usage event per command, when the command ends: the command
+name, the CLI version, your OS and CPU type, a hashed computer id, a random id for the run,
+how long the command took, its exit code, and on failure a class such as `auth` or `network`
+(plus the HTTP status when the API refused). It never sends your API key, meeting URLs, bot
+ids, transcripts, file paths, flags, error messages or any other content.
 Turn it off any time:
 
 ```bash
