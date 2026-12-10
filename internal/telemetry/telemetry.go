@@ -1,7 +1,9 @@
 // Package telemetry sends anonymous, opt-out usage events to PostHog: the
 // command name and version, as the Node CLI (@meetstream/cli 0.x) sent, plus the
-// result class, exit code and duration (see cli.trackRun). It never sends API
-// keys, meeting URLs, transcripts, flags, error messages or any other content.
+// result class, exit code and duration (see cli.trackRun). After a browser
+// sign-in, events also carry a one-way hash of the account, so CLI use can be
+// counted per account. It never sends API keys, account ids, meeting URLs,
+// transcripts, flags, error messages or any other content.
 // Turn it off with MEETSTREAM_TELEMETRY=0 or DO_NOT_TRACK=1.
 package telemetry
 
@@ -55,9 +57,24 @@ func AnonID() string {
 	return "anon_" + hex.EncodeToString(sum[:])[:16]
 }
 
+// Identify links this computer's anonymous id to a hashed account id (PostHog
+// $identify), so earlier CLI use on this computer joins the account. The
+// account id is the one-way hash the sign-in server returned, never the
+// account itself.
+func Identify(accountID string, timeout time.Duration) (wait func()) {
+	if accountID == "" {
+		return func() {}
+	}
+	return send("$identify", accountID, map[string]any{"$anon_distinct_id": AnonID()}, timeout)
+}
+
 // Track sends one event in the background and returns a function that waits
 // for it, at most timeout. It never fails and never blocks longer than that.
 func Track(event string, props map[string]any, timeout time.Duration) (wait func()) {
+	return send(event, AnonID(), props, timeout)
+}
+
+func send(event, id string, props map[string]any, timeout time.Duration) (wait func()) {
 	if !Enabled() {
 		return func() {}
 	}
@@ -65,7 +82,7 @@ func Track(event string, props map[string]any, timeout time.Duration) (wait func
 	for k, v := range props {
 		p[k] = v
 	}
-	body, err := json.Marshal(map[string]any{"api_key": Key, "event": event, "distinct_id": AnonID(), "properties": p})
+	body, err := json.Marshal(map[string]any{"api_key": Key, "event": event, "distinct_id": id, "properties": p})
 	if err != nil {
 		return func() {}
 	}

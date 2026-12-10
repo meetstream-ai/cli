@@ -7,12 +7,14 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/meetstream-ai/cli/internal/api"
+	"github.com/meetstream-ai/cli/internal/config"
 	"github.com/meetstream-ai/cli/internal/telemetry"
 )
 
@@ -29,8 +31,9 @@ func newTraceID() string {
 const loginHint = "run: meetstream login"
 
 // trackRun sends cli_command_run for a finished command and returns the wait.
-// Anonymous: the command, version and result class only. Never the error
-// message, flags, ids, URLs or any other content.
+// The command, version and result class, and after a browser sign-in a one-way
+// hash of the account. Never the error message, flags, ids, URLs or any other
+// content.
 func trackRun(cmd *cobra.Command, info BuildInfo, err error, code int, took time.Duration) (wait func()) {
 	name, path := "unknown", "unknown"
 	if cmd != nil && (commandStarted || cmd.HasParent()) {
@@ -49,8 +52,47 @@ func trackRun(cmd *cobra.Command, info BuildInfo, err error, code int, took time
 	if status != 0 {
 		props["http_status"] = status
 	}
-	return telemetry.Track("cli_command_run", props, 800*time.Millisecond)
+	account, link := telemetryAccount()
+	if account != "" {
+		props["account_id"] = account
+	}
+	waitRun := telemetry.Track("cli_command_run", props, 800*time.Millisecond)
+	if !link {
+		return waitRun
+	}
+	waitLink := telemetry.Identify(account, 800*time.Millisecond)
+	return func() { waitRun(); waitLink() }
 }
+
+// telemetryAccount returns the hashed account id for the usage event, and
+// whether this computer still has to be linked to it (once per account). The
+// id is the one-way hash the sign-in server returned at `meetstream login`
+// ("acct_" + 16 hex), stored next to the key. A key set any other way (pasted,
+// --with-key, MEETSTREAM_API_KEY) has no account id, and nothing is added.
+func telemetryAccount() (account string, link bool) {
+	if !telemetry.Enabled() {
+		return "", false
+	}
+	c, err := config.Load()
+	if err != nil || c.APIKey == "" || !accountIDRe.MatchString(c.AccountID) {
+		return "", false
+	}
+	// The stored hash belongs to the stored key, not to a key from the environment.
+	if _, source := config.ResolveKey(); source != "file" {
+		return "", false
+	}
+	if c.TelemetryIdentified == c.AccountID {
+		return c.AccountID, false
+	}
+	c.TelemetryIdentified = c.AccountID
+	if c.Save() != nil {
+		return c.AccountID, false
+	}
+	return c.AccountID, true
+}
+
+// accountIDRe is the only shape of account id the CLI will send.
+var accountIDRe = regexp.MustCompile(`^acct_[0-9a-f]{16}$`)
 
 // devBuild is true for builds without a release version (go build, go run).
 func devBuild(v string) bool {

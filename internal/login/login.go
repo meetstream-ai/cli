@@ -44,6 +44,9 @@ func AuthURL() string {
 type Result struct {
 	APIKey     string
 	APIKeyName string
+	// AccountID is the hashed account id for usage telemetry, "" when the
+	// server sent none.
+	AccountID string
 }
 
 // ErrNoKey means the server signed the user in but does not hand keys to the
@@ -180,6 +183,7 @@ func exchange(ctx context.Context, o Options, code, redirect, verifier string) (
 	var tok struct {
 		APIKey     string `json:"api_key"`
 		APIKeyName string `json:"api_key_name"`
+		AccountID  string `json:"account_id"`
 		Error      string `json:"error"`
 		Desc       string `json:"error_description"`
 	}
@@ -191,7 +195,7 @@ func exchange(ctx context.Context, o Options, code, redirect, verifier string) (
 	if tok.APIKey == "" {
 		return nil, ErrNoKey
 	}
-	return &Result{APIKey: tok.APIKey, APIKeyName: tok.APIKeyName}, nil
+	return &Result{APIKey: tok.APIKey, APIKeyName: tok.APIKeyName, AccountID: tok.AccountID}, nil
 }
 
 func firstNonEmpty(s ...string) string {
