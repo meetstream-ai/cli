@@ -17,7 +17,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/meetstream-ai/cli/internal/telemetry"
 	"github.com/meetstream-ai/cli/internal/ui"
 )
 
@@ -38,6 +37,7 @@ type ExitError struct {
 	Message string
 	Hint    string
 	Silent  bool // The command already emitted its result; do not print a second error.
+	status  int  // HTTP status when the error came from an API answer (telemetry only).
 }
 
 func (e *ExitError) Error() string { return e.Message }
@@ -70,12 +70,8 @@ Docs: https://docs.meetstream.ai   Keys: https://app.meetstream.ai/api-keys`,
 		PersistentPreRun: func(cmd *cobra.Command, _ []string) {
 			ui.Setup(g.NoColor, g.JSON)
 			ui.Out = os.Stderr
-			// Anonymous: the command name and version only (MEETSTREAM_TELEMETRY=0 turns it off).
-			path := strings.TrimSpace(strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name()))
-			if path == "" {
-				path = "home"
-			}
-			telemetryWait = telemetry.Track("cli_command_run", map[string]any{"command": cmd.Name(), "command_path": path, "version": info.Version}, 800*time.Millisecond)
+			// The usage event goes out when the command ends (Execute), so it carries the result.
+			commandStarted = true
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if g.JSON || g.NoInput || !ui.Interactive() {
@@ -109,26 +105,28 @@ Docs: https://docs.meetstream.ai   Keys: https://app.meetstream.ai/api-keys`,
 	return root
 }
 
-// telemetryWait waits (briefly) for the usage event sent at command start.
-var telemetryWait = func() {}
+// commandStarted is set once cobra has parsed the command line and is about to
+// run a command (help and --version never get here).
+var commandStarted bool
 
 // Execute runs the CLI and returns the process exit code.
 func Execute(info BuildInfo) int {
-	root := NewRoot(info)
-	err := root.Execute()
-	telemetryWait()
-	if err == nil {
-		return 0
+	return execute(NewRoot(info), info)
+}
+
+func execute(root *cobra.Command, info BuildInfo) int {
+	start := time.Now()
+	commandStarted = false
+	cmd, err := root.ExecuteC()
+	code, hint, silent := exitCode(err)
+	// Anonymous usage event (MEETSTREAM_TELEMETRY=0 turns it off), sent when the
+	// command ends so it knows the result. Help and --version send nothing, as
+	// before; a command line cobra rejects is sent as a failed run.
+	if commandStarted || err != nil {
+		trackRun(cmd, info, err, code, time.Since(start))()
 	}
-	code, hint := 1, ""
-	var ee *ExitError
-	if errors.As(err, &ee) {
-		code, hint = ee.Code, ee.Hint
-		if ee.Silent {
-			return code
-		}
-	} else if isUsageError(err) {
-		code = 2
+	if err == nil || silent {
+		return code
 	}
 	if g.JSON {
 		out := map[string]any{"error": map[string]any{"message": err.Error(), "exit_code": code}}
@@ -145,6 +143,21 @@ func Execute(info BuildInfo) int {
 		ui.Note(hint)
 	}
 	return code
+}
+
+// exitCode maps an error to the process exit code and hint (see the package doc).
+func exitCode(err error) (code int, hint string, silent bool) {
+	if err == nil {
+		return 0, "", false
+	}
+	var ee *ExitError
+	if errors.As(err, &ee) {
+		return ee.Code, ee.Hint, ee.Silent
+	}
+	if isUsageError(err) {
+		return 2, "", false
+	}
+	return 1, "", false
 }
 
 func isUsageError(err error) bool {
