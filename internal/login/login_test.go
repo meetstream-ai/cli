@@ -51,6 +51,7 @@ func fakeAS(t *testing.T, returnKey bool, knowsCLI bool) *httptest.Server {
 		out := map[string]any{"access_token": "mso_at_x", "token_type": "Bearer"}
 		if returnKey {
 			out["api_key"], out["api_key_name"] = "ms_test_key_1234", "MeetStream CLI"
+			out["account_id"] = "acct_0123456789abcdef"
 		}
 		_ = json.NewEncoder(w).Encode(out)
 	})
@@ -76,7 +77,7 @@ func TestRunGetsKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.APIKey != "ms_test_key_1234" || res.APIKeyName != "MeetStream CLI" {
+	if res.APIKey != "ms_test_key_1234" || res.APIKeyName != "MeetStream CLI" || res.AccountID != "acct_0123456789abcdef" {
 		t.Fatalf("got %+v", res)
 	}
 	if !strings.Contains(shown, "client_id=meetstream-cli") || strings.Contains(shown, "ms_test_key") {

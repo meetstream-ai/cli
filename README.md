@@ -73,7 +73,7 @@ make smoke              # version, doctor, and the key in use
 meetstream            # the home screen: pick what to do
 meetstream doctor     # check your key, config and agent CLIs
 meetstream login      # sign in with your browser
-meetstream join https://meet.google.com/abc-defg-hij
+meetstream join https://meet.google.com/qhv-rnzw-ktp
 ```
 
 No key yet? Create one at [app.meetstream.ai/api-keys](https://app.meetstream.ai/api-keys)
@@ -155,10 +155,18 @@ and `agent pair/list/revoke` for tunnel mode.
 
 ## Telemetry
 
-The CLI sends one **anonymous** usage event per command: the command name, the CLI version,
-your OS and CPU type, and a hashed computer id. It never sends your API key, meeting URLs,
-transcripts, flags or any other content. It is the same event `@meetstream/cli` 0.x sent.
-Turn it off any time:
+The CLI sends one usage event per command, when the command ends: the command name, the CLI
+version, your OS and CPU type, a hashed computer id, a random id for the run, how long the
+command took, its exit code, and on failure a class such as `auth` or `network` (plus the HTTP
+status when the API refused).
+
+After `meetstream login` in the browser, the event also carries `account_id`: a one-way hash
+of your account (`acct_` and 16 hex characters) that the sign-in server returns with the key.
+The first command after sign-in links the hashed computer id to it once, so we can count CLI
+use per account. A pasted key, `--with-key` or `MEETSTREAM_API_KEY` adds no account id.
+
+It never sends your API key, your account id or email, meeting URLs, bot ids, transcripts,
+file paths, flags, error messages or any other content. Turn it off any time:
 
 ```bash
 export MEETSTREAM_TELEMETRY=0   # or the standard DO_NOT_TRACK=1

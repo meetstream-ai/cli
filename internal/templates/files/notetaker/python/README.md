@@ -16,7 +16,7 @@ meetstream join <meeting-url> --transcription [[.Transcription]] --follow   # te
 meetstream mock &                                 # fake API: no bots join, nothing is charged
 export MEETSTREAM_API_URL=http://127.0.0.1:4010/api/v1
 python app.py & meetstream listen --forward-to http://127.0.0.1:8000/webhook &
-meetstream join https://meet.google.com/abc-defg-hij --transcription [[.Transcription]] --follow
+meetstream join https://meet.google.com/qhv-rnzw-ktp --transcription [[.Transcription]] --follow
 ```
 
 Zoom always needs setup: bots join Zoom through your own Zoom app, set up in MeetStream first.
